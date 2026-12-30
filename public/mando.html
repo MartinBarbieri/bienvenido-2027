@@ -1,0 +1,38 @@
+<!doctype html><html lang="es-AR"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Mando 2027</title><link rel="stylesheet" href="base.css">
+<style>
+html,body{height:100%;overscroll-behavior:none}
+body{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+main{min-height:100dvh;display:flex;flex-direction:column;padding:24px;padding-bottom:max(24px,env(safe-area-inset-bottom));gap:20px}
+h1{font-size:clamp(26px,10.4vw,64px);color:var(--sol)}
+form{margin:auto 0;display:grid;grid-template-columns:minmax(0,1fr);gap:14px}
+label{font-weight:650;font-size:18px}
+input{width:100%;font-size:24px;font-weight:600;padding:16px;border-radius:14px;border:3px solid var(--espuma);background:var(--noche);user-select:text;-webkit-user-select:text}
+form button{background:var(--sol);color:var(--noche);font-size:22px;font-weight:800;padding:18px;border-radius:14px}
+.err{color:#FFB3A3;font-weight:650;min-height:1.4em}
+.eq{display:flex;align-items:center;gap:12px;font-size:24px;font-weight:800;overflow-wrap:anywhere}.eq i{width:24px;height:24px;border-radius:50%;background:var(--c);flex:none}
+.espera{margin:auto;text-align:center;font-size:20px;color:var(--tenue)}.espera b{display:block;font-family:Chango;font-weight:400;font-size:42px;line-height:1.1;color:var(--espuma);margin-bottom:12px}
+#p{flex:1;border-radius:36px;font-family:Chango;font-size:clamp(24px,9.6vw,60px);line-height:1.1;padding:14px;touch-action:none;background:var(--vidrio);color:var(--tenue);overflow-wrap:anywhere}
+#p.go{background:var(--tomate);color:#2a0800;box-shadow:0 14px 0 #A82D16;margin-bottom:14px}#p.go:active{transform:translateY(12px);box-shadow:0 2px 0 #A82D16}
+#p.mine{background:var(--c);color:var(--noche)}#p.out{background:var(--noche)}
+</style><main id="m"></main><script src="base.js"></script><script>
+const M = document.getElementById('m'); let last = '', err = '', tok = null; try { tok = localStorage.mando2027; } catch {}
+const T = { idle: ['Mirá la tele', 'Este celu es tu mando. Cuando haya que usarlo, aparece el pulsador.'], wait: 'Atentos…', go: '¡La sé!', mine: '¡Respondan ustedes!', out: 'Afuera por esta canción' };
+const send = connect('mando', d => {
+  if (d.t === 'token') { tok = d.token; try { localStorage.mando2027 = tok; } catch {} return; }
+  if (d.t === 'error') { err = d.m; const e = document.querySelector('.err'); if (e) e.textContent = err; return; }
+  const s = d.s, k = JSON.stringify(s); if (k === last) return; const prev = last && JSON.parse(last); last = k;
+  if (!s.team) {
+    if (prev && !prev.team) return;
+    M.innerHTML = `<form><h1>Bienvenido 2027</h1><label for="n">¿Cómo se llama su grupo?</label><input id="n" maxlength="20" autocomplete="off" required><button>Entrar</button><div class="err" role="alert">${esc(err)}</div></form>`;
+    M.firstChild.onsubmit = e => { e.preventDefault(); err = ''; document.querySelector('.err').textContent = ''; send({ t: 'join', name: document.getElementById('n').value }) || (document.querySelector('.err').textContent = 'Sin conexión. Probá de nuevo.'); };
+    return;
+  }
+  err = ''; M.style.setProperty('--c', s.team.color);
+  const head = `<div class="eq"><i></i><span>${esc(s.team.name)}</span></div>`;
+  if (s.buzzer === 'idle') { M.innerHTML = head + `<div class="espera"><b>${T.idle[0]}</b>${T.idle[1]}</div>`; return; }
+  let b = document.getElementById('p');
+  if (!b) { M.innerHTML = head + '<button id="p"></button>'; b = document.getElementById('p'); b.onpointerdown = e => { e.preventDefault(); if (b.className === 'go') { send({ t: 'buzz' }); navigator.vibrate && navigator.vibrate(80); } }; b.onkeydown = e => { if (!e.repeat && (e.key === ' ' || e.key === 'Enter') && b.className === 'go') send({ t: 'buzz' }); }; }
+  else M.querySelector('.eq span').textContent = s.team.name;
+  b.className = s.buzzer; b.disabled = s.buzzer !== 'go'; b.textContent = s.buzzer === 'locked' ? `Responde ${s.who}` : T[s.buzzer];
+}, () => tok);
+</script></html>

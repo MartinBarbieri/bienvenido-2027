@@ -1,0 +1,22 @@
+{
+  "name": "bienvenido-2027",
+  "version": "1.0.0",
+  "private": true,
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "description": "Juego de Año Nuevo para jugar en casa: la tele muestra, los celulares son los mandos.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/MartinBarbieri/bienvenido-2027.git"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "qrcode": "^1.5.4",
+    "ws": "^8.23.4"
+  }
+}

@@ -1,0 +1,97 @@
+<!doctype html><html lang="es-AR"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Panel del organizador</title><link rel="stylesheet" href="base.css">
+<style>
+body{font-size:16px}header{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:12px 24px;background:var(--noche)}header h1{font-size:22px;color:var(--sol);margin-right:auto}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) 400px;gap:24px;padding:24px;max-width:1500px;margin:auto}@media(max-width:980px){.grid{grid-template-columns:minmax(0,1fr)}}
+.col{display:flex;flex-direction:column;gap:24px;min-width:0}
+h2{font-size:30px;color:var(--sol)}h3{font-size:17px;font-weight:750;margin-bottom:10px}
+.b{background:var(--vidrio);font-weight:700;padding:10px 16px;border-radius:10px}.b:hover:not(:disabled){filter:brightness(1.15)}.b:disabled{opacity:.4}
+.b.p{background:var(--sol);color:var(--noche)}.b.no{background:var(--tomate);color:#2a0800}.b.si{background:#B9F25C;color:var(--noche)}.b.xl{font-size:21px;padding:18px 28px}.b.on{outline:4px solid var(--espuma);outline-offset:2px}.b.s{padding:5px 10px;font-size:14px}
+.f{display:flex;flex-wrap:wrap;gap:10px;align-items:center}.st{display:flex;flex-direction:column;gap:18px}
+input,textarea,select{background:var(--noche);border:1px solid var(--tenue);border-radius:8px;padding:8px 10px}input[type=number]{width:84px}textarea{width:100%;resize:vertical}
+.priv{background:var(--espuma);color:var(--noche);border-radius:14px;padding:18px 20px}.priv small{font-weight:650;color:#3D5B50}.priv strong{display:block;font-size:26px;line-height:1.2}
+.aviso{font-size:20px;font-weight:750}.nota{color:var(--tenue);font-size:15px;max-width:68ch}
+.dot{display:inline-block;width:14px;height:14px;border-radius:50%;background:var(--c);flex:none}.off{opacity:.5}
+table{border-collapse:collapse;width:100%}td,th{padding:5px 4px;text-align:right;font-size:14px}td:first-child,th:first-child{text-align:left}table input{width:54px!important;padding:5px;text-align:right}td.t{font-weight:850;font-size:18px}
+.eq{display:flex;align-items:center;gap:10px;padding:7px 0;border-bottom:1px solid var(--vidrio)}.eq .n{font-weight:700;flex:1;overflow-wrap:anywhere}.eq b{min-width:3ch;text-align:right;font-size:20px}
+.juegos{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px}.juegos button{text-align:left;padding:20px;border-radius:14px;font-size:20px}.juegos small{display:block;font-weight:550;font-size:14px;color:var(--tenue)}
+#yt{aspect-ratio:16/9;background:var(--noche);border-radius:12px;overflow:hidden}#yt iframe{width:100%;height:100%;display:block;border:0}
+.lista{max-height:320px;overflow:auto}.lista .n{font-weight:550;font-size:14px}.lista input{width:62px}
+summary{cursor:pointer;font-weight:750;font-size:17px}details[open] summary{margin-bottom:12px}
+#toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--espuma);color:var(--noche);font-weight:700;padding:12px 20px;border-radius:12px;z-index:9;max-width:90vw}
+</style>
+<header><h1>Bienvenido 2027</h1><button class="b" id="tv">Abrir pantalla de la tele</button><span id="hd" class="f"></span></header>
+<div class="grid"><div class="col"><div id="main" class="st"></div><details id="can"><summary>Canciones</summary><div class="st"><div id="songs" class="st"></div></div></details></div>
+<div class="col"><div id="rep"><h3>Reproductor (solo lo ves vos)</h3><div id="yt"><div id="ytp"></div></div></div><div id="side" class="st"></div></div></div><div id="toast" role="status" hidden></div>
+<script src="base.js"></script><script src="reproductor.js"></script><script>
+const $ = i => document.getElementById(i); let S = null; const dirty = {};
+let tt; function toast(m) { $('toast').textContent = m; $('toast').hidden = false; clearTimeout(tt); tt = setTimeout(() => $('toast').hidden = true, 5000); }
+const send = connect('admin', d => { if (d.t !== 'state') return toast(d.m); S = d.s; render(); Rep.onState(S); });
+function put(el, h) { // redibuja sin pisar lo que se está escribiendo
+  if (el._h === h) return; el._h = h; const a = document.activeElement, k = a && el.contains(a) && a.dataset.k; let sel; try { sel = k && [a.selectionStart, a.selectionEnd]; } catch {}
+  const op = [...el.querySelectorAll('details')].map(d => d.open);
+  el.innerHTML = h; el.querySelectorAll('details').forEach((d, i) => d.open = !!op[i]); el.querySelectorAll('[data-k]').forEach(i => { if (i.dataset.k in dirty) i.value = dirty[i.dataset.k]; });
+  if (k) { const n = el.querySelector(`[data-k="${CSS.escape(k)}"]`); if (n) { n.focus(); try { if (sel && sel[0] !== null) n.setSelectionRange(...sel); } catch {} } }
+}
+document.addEventListener('input', e => { if (e.target.dataset.k) dirty[e.target.dataset.k] = e.target.value; });
+document.addEventListener('change', e => { const d = e.target.dataset, v = e.target.value; if (!d.ch) return; delete dirty[d.k];
+  if (d.ch === 'score') send({ t: 'score', game: d.g, team: d.id, set: v || 0 }); if (d.ch === 'start') send({ t: 'songSet', id: d.id, start: v || 0 }); if (d.ch === 'value') send({ t: 'value', value: v }); if (d.ch === 'ip') send({ t: 'ip', ip: v }); });
+const btn = (txt, msg, cls = '', dis = false, conf = '') => `<button class="b ${cls}" data-m="${esc(JSON.stringify(msg))}" ${conf ? `data-c="${esc(conf)}"` : ''} ${dis ? 'disabled' : ''}>${txt}</button>`;
+document.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.m) { if (b.dataset.c && !confirm(b.dataset.c)) return; if (!send(JSON.parse(b.dataset.m))) toast('Sin conexión con el servidor.'); return; }
+  const g = S && S.game; switch (b.dataset.do) {
+    case 'res': { const o = {}; S.teams.forEach(t => { const i = document.querySelector(`[data-k="r-${g}-${t.id}"]`); o[t.id] = i.value || 0; delete dirty['r-' + g + '-' + t.id]; }); send({ t: 'results', scores: o }); break; }
+    case 'rules': send({ t: 'setRules', game: g, text: document.querySelector('[data-k="rules-' + g + '"]').value }); delete dirty['rules-' + g]; toast('Consigna guardada.'); break;
+    case 'ren': { const n = prompt('Nuevo nombre', b.dataset.n); if (n) send({ t: 'rename', team: b.dataset.id, name: n }); break; }
+    case 'add': Rep.importar(document.querySelector('[data-k=yt]').value); delete dirty.yt; break;
+    case 'test': Rep.probar(); break;
+  } });
+$('tv').onclick = () => window.open('/tele', 'tele', 'width=1000,height=600');
+const tm = i => S.teams.find(t => t.id === i) || { name: '?', color: '#fff' }, dot = t => `<i class="dot" style="--c:${t.color}"></i>`;
+const pm = (g, v = S.value) => `<div><h3>Puntos de este juego</h3>${S.partial.map(t => `<div class="eq">${dot(t)}<span class="n">${esc(t.name)}</span><b>${t.pts}</b>${btn('−' + v, { t: 'score', game: g, team: t.id, delta: -v }, 's')}${btn('+' + v, { t: 'score', game: g, team: t.id, delta: v }, 's')}</div>`).join('')}</div>`;
+function main() {
+  const s = S;
+  if (s.phase === 'lobby') return `<h2>Sala de espera</h2><p>Los grupos entran a <b>${esc(s.url)}</b> o escanean el QR de la tele.</p>${s.ips.length > 1 ? `<label>Si no pueden entrar, probá otra dirección: <select data-ch="ip">${s.ips.map(i => `<option ${i === s.ip ? 'selected' : ''}>${i}</option>`).join('')}</select></label>` : ''}<div>${btn(`Comenzar con ${s.teams.length} grupos`, { t: 'start' }, 'p xl', s.teams.length < 2)}</div><p class="nota">Antes de arrancar, cargá y probá las canciones acá abajo.</p>`;
+  if (s.phase === 'menu' || s.phase === 'podium') return `<h2>${s.phase === 'podium' ? 'Podio en pantalla' : 'Elegí el juego'}</h2><div class="juegos">${Object.keys(NAMES).map((g, i) => `<button class="b" data-m='${JSON.stringify({ t: 'open', game: g })}'>${i + 1}. ${NAMES[g]}<small>${s.done[g] ? 'Terminado y sumado' : 'Pendiente'}</small></button>`).join('')}</div><div class="f">${s.phase === 'podium' ? btn('Volver a la tabla', { t: 'menu' }) : btn('Mostrar podio final', { t: 'podium' }, 'p')}</div>`;
+  const g = s.game, top = `<div class="f"><h2 style="margin-right:auto">${NAMES[g]}</h2>${btn('Ver consigna', { t: 'rules' }, 's', s.view === 'rules')}${btn('Volver a la tabla', { t: 'menu' }, 's')}</div>`;
+  const skill = g === 'mesa' || g === 'papeles';
+  const load = `<div><h3>${g === 'mesa' ? 'Caramelos' : 'Papeles'} de cada grupo</h3>${s.teams.map(t => `<label class="eq">${dot(t)}<span class="n">${esc(t.name)}</span><input type="number" min="0" data-k="r-${g}-${t.id}" value="${s.scores[g][t.id] ?? ''}"></label>`).join('')}</div><div><button class="b p xl" data-do="res">${s.done[g] ? 'Guardar cambios' : 'Sumar y mostrar tabla'}</button></div>`;
+  if (s.view === 'rules') return top + `<label>Consigna que se ve en la tele<textarea rows="5" data-k="rules-${g}">${esc(s.rules[g])}</textarea></label><div class="f"><button class="b" data-do="rules">Guardar consigna</button></div>` + (skill ? load : `<div>${btn(g === 'nota' ? 'Empezar a jugar' : 'Sortear quién empieza', { t: 'play' }, 'p xl')}</div>`);
+  if (s.view === 'results') return top + `<p class="aviso">Puntos sumados al total.</p>` + (skill ? load : `<div class="f">${btn('Seguir jugando', { t: 'play' })}</div>`) + `<div class="f">${g === 'trivia' ? btn('Mostrar podio final', { t: 'podium' }, 'p') : ''}</div>`;
+  if (g === 'nota') {
+    const n = s.nota, st = n.status, all = s.teams.every(t => n.out.includes(t.id)); let h = top;
+    if (st) h += `<div class="priv"><small>Canción ${n.n}, solo la ves vos</small><strong>${esc(n.song || '(canción quitada)')}</strong></div>`;
+    const plays = (mode, l) => `<div class="f"><span>${l}</span>${[5, 10, 15].map(x => btn(x + ' s', { t: 'playSong', mode, secs: x }, 'p')).join('')}</div>`;
+    if (!st) h += `<p>Quedan ${s.left} canciones. Al sortear, la ves vos y en la tele dice “¿Preparados?”.</p>`;
+    if (st === 'ready') h += all ? '<p class="aviso">Ya fallaron todos.</p>' : plays('start', 'Reproducir');
+    if (st === 'loading') h += `<p class="aviso">Cargando la canción… los pulsadores se habilitan cuando empieza a sonar.</p>${plays('start', 'Reintentar')}`;
+    if (st === 'open') h += `<p class="aviso">Pulsadores habilitados${n.out.length ? ' (afuera: ' + n.out.map(i => esc(tm(i).name)).join(', ') + ')' : ''}</p>${plays('more', 'Seguir')}${plays('start', 'Desde el inicio')}`;
+    if (st === 'buzzed') h += `<p class="aviso">${dot(tm(n.buzzed))} Responde ${esc(tm(n.buzzed).name)}</p><div class="f">${btn('Bien, +' + s.value, { t: 'right' }, 'si xl')}${btn('Mal', { t: 'wrong' }, 'no xl')}</div>`;
+    if (st === 'revealed') h += `<div class="f"><span>Festejar con música</span>${btn('30 s', { t: 'playSong', mode: 'start', secs: 30 })}${btn('Parar', { t: 'stopSong' })}</div>`;
+    h += `<div class="f">${st && st !== 'revealed' ? btn('Revelar, sin puntos', { t: 'reveal' }) + btn('Saltear canción', { t: 'next' }) : btn(st ? 'Siguiente canción' : 'Sortear canción', { t: 'next' }, 'p xl', !s.left)}</div>`;
+    if (!s.left) h += `<p>No quedan canciones sin usar. ${btn('Permitir repetidas', { t: 'resetUsed' }, 's')}</p>`;
+    return h + pm(g) + `<div>${btn('Finalizar juego y sumar al total', { t: 'finish' }, '', false, '¿Terminamos En una nota y sumamos los puntos al total?')}</div>`;
+  }
+  const t = s.trivia, w = tm(t && t.turn); if (!t) return top;
+  let h = top;
+  if (!t.started) h += `<p class="aviso">${dot(w)} Empieza ${esc(w.name)}</p><div>${btn('Mostrar la primera categoría', { t: 'tstart' }, 'p xl')}</div>`;
+  else if (t.over) h += '<p class="aviso">No hay más preguntas.</p>';
+  else if (!t.shown) h += `<p class="aviso">${dot(w)} Le toca a ${esc(w.name)}, pregunta ${t.i + 1} de ${t.n}</p><p style="font-size:20px">En la tele se ve la categoría: <b>${esc(t.cat)}</b>. Que elijan quién los representa.</p><div class="priv"><small>Pregunta que viene, solo la ves vos</small><strong>${esc(t.q)}</strong></div><div>${btn('Mostrar la pregunta', { t: 'tshow' }, 'p xl')}</div>`;
+  else h += `<p class="aviso">${dot(w)} Responde ${esc(w.name)}, pregunta ${t.i + 1} de ${t.n}</p><p style="font-size:20px">${esc(t.q)}</p><div class="priv"><small>Respuesta, solo la ves vos</small><strong>${esc(t.answerText)}</strong><small>Opciones: ${t.options.map((o, i) => 'ABCD'[i] + '. ' + esc(o)).join(' / ')}</small></div>
+   <div class="f">${btn('Ver opciones', { t: 'toptions' }, '', t.optionsShown)}${[[1, '+1', 'si'], [0, '0', ''], [-1, '−1', 'no']].map(([v, l, k]) => `<button class="b xl ${k} ${t.mark === v ? 'on' : ''}" aria-pressed="${t.mark === v}" data-m='${JSON.stringify({ t: 'tmark', v })}'>${l}</button>`).join('')}<span class="nota">${t.mark === null ? 'Elegí el resultado.' : 'Si te equivocaste, tocá otro: lo reemplaza.'}</span></div>
+   <div class="f">${btn('Revelar respuesta', { t: 'treveal' }, '', t.revealed)}${btn('Siguiente categoría', { t: 'tnext' }, 'p xl')}</div>`;
+  return h + pm(g, 1) + `<div class="f">${btn('Finalizar juego y sumar al total', { t: 'finish' }, '', false, (s.uneven ? 'Ojo: no todos los grupos respondieron la misma cantidad de preguntas. ' : '') + '¿Terminamos y sumamos los puntos al total?')}${btn('Reiniciar la trivia', { t: 'trestart' }, 's', false, '¿Volver a la primera pregunta y borrar los puntos de la trivia?')}</div>`;
+}
+function render() {
+  const s = S; put($('hd'), `${s.tvs ? '' : '<span class="nota">Tele sin abrir</span>'}${btn('Deshacer', { t: 'undo' }, '', !s.undo)}`);
+  put($('main'), main());
+  $('rep').hidden = !s.lib.songs.some(x => x.type === 'yt') && !Rep.busy;
+  const G = Object.keys(NAMES), ab = { mesa: 'Mesa', papeles: 'Papeles', nota: 'Nota', trivia: 'Trivia' };
+  put($('side'), `<div><h3>Puntajes</h3>${s.teams.length ? `<table><tr><th>Grupo</th>${G.map(g => `<th>${ab[g]}</th>`).join('')}<th>Total</th></tr>${s.total.map(t => `<tr><td>${esc(t.name)}</td>${G.map(g => `<td><input aria-label="${NAMES[g]}, ${esc(t.name)}" data-k="s-${g}-${t.id}" data-ch="score" data-g="${g}" data-id="${t.id}" value="${s.scores[g][t.id] || 0}" inputmode="numeric"></td>`).join('')}<td class="t">${t.pts}</td></tr>`).join('')}</table><p class="nota">Podés corregir cualquier número. El total cuenta solo los juegos terminados.</p>` : '<p class="nota">Todavía no entró ningún grupo.</p>'}</div>
+  <div><h3>Grupos</h3>${s.teams.map(t => `<div class="eq ${t.online ? '' : 'off'}">${dot(t)}<span class="n">${esc(t.name)}${t.online ? '' : ' (desconectado)'}</span><button class="b s" data-do="ren" data-id="${t.id}" data-n="${esc(t.name)}">Renombrar</button>${btn('Quitar', { t: 'remove', team: t.id }, 's', false, `¿Quitar a ${t.name} y borrar sus puntos?`)}</div>`).join('')}<p class="f" style="margin-top:10px">${btn(s.joinOpen ? 'Cerrar ingreso' : 'Permitir que entren grupos', { t: 'joinOpen', on: !s.joinOpen }, 's')}${s.phase !== 'lobby' ? btn('Mostrar QR', { t: 'lobby' }, 's') : ''}</p></div>
+  <details><summary>Ajustes</summary><div class="st"><label>Puntos por canción <input type="number" min="1" data-k="value" data-ch="value" value="${s.value}"></label>${btn('Empezar una partida nueva', { t: 'reset' }, 'no', false, 'Se borran los grupos y todos los puntos. Las canciones quedan. ¿Seguro?')}</div></details>`);
+  const L = s.lib.songs, bad = L.filter(x => x.bad).length;
+  document.querySelector('#can summary').textContent = `Canciones (${L.length - bad} listas${bad ? `, ${bad} con problemas` : ''})`;
+  put($('songs'), `<label>Link de una playlist de YouTube, o links de videos sueltos<textarea rows="2" data-k="yt" placeholder="https://www.youtube.com/playlist?list=…"></textarea></label><div class="f"><button class="b p" data-do="add">Cargar</button><button class="b" data-do="test" ${L.some(x => x.type === 'yt') ? '' : 'disabled'}>Probar todas</button>${btn('Buscar MP3 en la carpeta musica', { t: 'scan' })}${L.some(x => x.type === 'yt') ? btn('Borrar las de YouTube', { t: 'clearSongs' }, '', false, '¿Borrar todas las canciones de YouTube?') : ''}</div><p class="nota">La playlist tiene que ser pública o no listada. “Probar todas” las abre en silencio y aparta las que YouTube no deja usar. Si un video tiene una intro larga, poné en qué segundo empieza la canción.</p>
+  <div class="lista">${L.map(x => `<div class="eq ${x.bad ? 'off' : ''}"><span class="n">${esc(x.title)}${x.bad ? `<br>${esc(x.bad)}` : ''}</span><label class="nota">Desde <input type="number" min="0" data-k="i-${esc(x.id)}" data-ch="start" data-id="${esc(x.id)}" value="${x.start}"> s</label>${x.bad ? btn('Reactivar', { t: 'songSet', id: x.id, bad: '' }, 's') : ''}${x.type === 'yt' ? btn('Quitar', { t: 'songDel', id: x.id }, 's') : ''}</div>`).join('')}</div>`);
+}
+</script></html>

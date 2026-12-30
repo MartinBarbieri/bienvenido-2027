@@ -1,0 +1,13 @@
+node_modules/
+runtime/
+partida.json
+*.tmp
+*.log
+*.zip
+.env*
+.vscode/
+.claude/
+.DS_Store
+# Tu música no se sube
+musica/*
+!musica/LEEME.txt
